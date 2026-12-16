@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hand Tracking</title>
+<meta name="description" content="Веб-трекинг рук на MediaPipe Tasks Vision.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="overlay"></canvas>
+
+  <div class="hud" id="hud"><span id="hudLine">— FPS</span></div>
+
+  <div class="top-actions">
+    <button id="btnStop" class="icon-btn" title="Остановить" hidden>■</button>
+    <button id="btnFlip" class="icon-btn" title="Сменить камеру">⇄</button>
+    <button id="btnRec" class="icon-btn" title="Запись видео" disabled>●</button>
+    <button id="btnSnap" class="icon-btn" title="Снимок" disabled>📷</button>
+    <button id="btnFs" class="icon-btn" title="Во весь экран">⛶</button>
+    <button id="btnSettings" class="icon-btn" title="Настройки">⚙</button>
+  </div>
+
+  <button id="btnStartCenter" class="start-center">▶ Камера</button>
+  <div class="stage-msg" id="stageMsg">Нажми «Камера» и покажи руку</div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <h2>Настройки</h2>
+    <button id="btnCloseDrawer" class="icon-btn" title="Закрыть">×</button>
+  </div>
+
+  <label class="field">
+    <span>Режим устройства</span>
+    <select id="selMode">
+      <option value="single" selected>Одиночный (только это устройство)</option>
+      <option value="phone">Телефон — шлёт трекинг на ПК</option>
+      <option value="send">ПК/ноутбук — шлёт трекинг на телефон (relay)</option>
+      <option value="pc">ПК — принимает с телефона + своя камера</option>
+    </select>
+  </label>
+
+  <label class="field">
+    <span>Камера</span>
+    <select id="selFacing">
+      <option value="user" selected>Фронтальная</option>
+      <option value="environment">Основная</option>
+    </select>
+  </label>
+
+  <div class="field">
+    <span>Разрешение, px</span>
+    <div class="res-row">
+      <input type="number" id="numW" value="640" min="320" max="1920" step="16" inputmode="numeric">
+      <span class="res-x">×</span>
+      <input type="number" id="numH" value="480" min="240" max="1920" step="16" inputmode="numeric">
+    </div>
+    <div class="res-chips">
+      <button type="button" class="res-chip" data-w="640" data-h="480">640×480</button>
+      <button type="button" class="res-chip" data-w="1280" data-h="720">1280×720</button>
+      <button type="button" class="res-chip" data-w="1920" data-h="1080">1920×1080</button>
+    </div>
+  </div>
+
+  <label class="field">
+    <span>Инференс, FPS не выше</span>
+    <select id="selFps">
+      <option value="0">Авто (каждый кадр)</option>
+      <option value="60">60</option>
+      <option value="30" selected>30</option>
+      <option value="15">15</option>
+    </select>
+  </label>
+
+  <label class="field">
+    <span>Delegate</span>
+    <select id="selDelegate">
+      <option value="GPU" selected>GPU</option>
+      <option value="CPU">CPU</option>
+    </select>
+  </label>
+
+  <label class="field">
+    <span>Рук</span>
+    <select id="selHands">
+      <option value="1" selected>1</option>
+      <option value="2">2</option>
+    </select>
+  </label>
+
+  <label class="field">
+    <span>Отрисовка</span>
+    <select id="selRenderMode">
+      <option value="model" selected>Полная модель руки (белая)</option>
+      <option value="skeleton">Скелет (белый)</option>
+    </select>
+  </label>
+
+  <label class="slider-field">
+    <span>Сглаживание <b id="vSmooth">35%</b></span>
+    <input type="range" id="rgSmooth" min="0" max="0.95" step="0.05" value="0.35">
+  </label>
+
+  <label class="slider-field">
+    <span>Предсказание <b id="vPred">85%</b></span>
+    <input type="range" id="rgPred" min="0" max="1" step="0.05" value="0.85">
+  </label>
+
+  <button id="btnApply" class="btn-primary btn-wide">Применить</button>
+  <p class="hint">Камера работает на localhost/HTTPS.</p>
+</aside>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
