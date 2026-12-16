@@ -676,9 +676,6 @@ $("btnFlip").addEventListener("click", () => {
   sel.value = sel.value === "user" ? "environment" : "user";
   if (running) startCamera();
 });
-  if (recording) stopRecording();
-  else startRecording();
-});
 $("btnSnap").addEventListener("click", () => {
   const out = document.createElement("canvas");
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
