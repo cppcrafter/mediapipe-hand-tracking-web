@@ -41,6 +41,17 @@
           <option value="1920x1080">1920×1080</option>
         </select>
       </label>
+      <label class="field">
+        <span>Delegate</span>
+        <select id="selDelegate">
+          <option value="GPU" selected>GPU (быстро)</option>
+          <option value="CPU">CPU (совместимо)</option>
+        </select>
+      </label>
+      <label class="slider-field">
+        <span>Сглаживание <b id="vSmooth">35%</b></span>
+        <input type="range" id="rgSmooth" min="0" max="0.95" step="0.05" value="0.35">
+      </label>
     </div>
   </div>
 

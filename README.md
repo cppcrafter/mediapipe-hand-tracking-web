@@ -5,9 +5,10 @@
 ## Структура
 
 ```
-├── index.html            # страница приложения
-├── style.css             # стили (камера на весь экран, HUD, панель настроек)
+├── index.html            # страница приложения (старт-панель: камера, разрешение, GPU/CPU, сглаживание)
+├── style.css             # стили (камера на весь экран, HUD)
 ├── app.js                # вся логика: инференс, сглаживание, UI
+├── server.py             # статический сервер с правильными MIME для .wasm/.task
 └── vendor/               # ⚙️ рантайм MediaPipe (не редактировать)
     ├── vision_bundle.js  #   JS-API (@mediapipe/tasks-vision 0.10.14)
     ├── wasm/             #   WASM-рантайм инференса
@@ -20,11 +21,11 @@
 
 ```bash
 cd mediapipe-hand-tracking-web
-python3 -m http.server 8000
-# открой http://localhost:8000 → «▶ Камера» → покажи руку
+python3 server.py            # правильный MIME для .wasm — быстрая загрузка
+# открой http://localhost:8000 → «▶ Запустить»
 ```
 
-Для телефона в той же Wi-Fi сети понадобится HTTPS (например `mkcert` или самоподписанный сертификат). Любой сервер подойдёт, главное — правильный MIME для `.wasm` (`application/wasm`) и `.task` (`application/octet-stream`).
+Обычный `python3 -m http.server` тоже подойдёт, но wasm будет грузиться заметно дольше (без стриминг-компиляции). Любой другой сервер — главное, отдавай `.wasm` как `application/wasm`.
 
 ## Как навайбкодить свой сайт на его основе
 

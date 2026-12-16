@@ -271,6 +271,7 @@ async function startCamera() {
   S.facing = facing;
   S.resW = w;
   S.resH = h;
+  S.delegate = $("selDelegate").value;
   currentFacing = facing;
   currentRes = `${w}x${h}`;
   $("startPanel").hidden = true;
@@ -662,6 +663,19 @@ setInterval(() => {
 }, 250);
 
 // ---------------------------------------------------------------- controls
+function bindRange(id, valueId, fmt, apply) {
+  const el = $(id);
+  const label = $(valueId);
+  const update = () => {
+    const v = parseFloat(el.value);
+    label.textContent = fmt(v);
+    apply(v);
+  };
+  el.addEventListener("input", update);
+  update();
+}
+bindRange("rgSmooth", "vSmooth", (v) => `${Math.round(v * 100)}%`, (v) => (S.smoothing = v));
+
 $("btnStartCenter").addEventListener("click", startCamera);
 $("btnFs").addEventListener("click", async () => {
   try {
@@ -707,32 +721,5 @@ $("btnSnap").addEventListener("click", () => {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }, "image/png");
 });
-$("btnApply").addEventListener("click", async () => {
-  S.delegate = $("selDelegate").value;
-  S.numHands = parseInt($("selHands").value, 10);
-  S.inferFpsCap = parseInt($("selFps").value, 10) || 0;
-  S.renderMode = $("selRenderMode").value;
-  const facing = $("selFacing").value;
-  const [w, h] = readResInputs();
-  const res = `${w}x${h}`;
-  applyMirrorClass();
-  setDrawer(false);
-  if (!running) {
-    setStatus("Настройки сохранены — нажми «Камера»");
-    return;
-  }
-  try {
-    await createLandmarker();
-  } catch (e) {
-    setStatus("Ошибка модели: " + e.message);
-    return;
-  }
-  if (facing !== currentFacing || res !== currentRes) {
-    await startCamera();
-  } else {
-    setStatus("Настройки применены");
-  }
-});
-$("selRenderMode").addEventListener("change", (e) => (S.renderMode = e.target.value));
 
 resizeCanvas();
