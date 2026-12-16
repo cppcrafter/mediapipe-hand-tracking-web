@@ -7,8 +7,7 @@
 ```
 ├── index.html            # страница приложения
 ├── style.css             # стили (камера на весь экран, HUD, панель настроек)
-├── app.js                # вся логика: инференс, сглаживание, relay, UI
-├── relay_server.py       # статика + relay трекинга между устройствами по LAN
+├── app.js                # вся логика: инференс, сглаживание, UI
 └── vendor/               # ⚙️ рантайм MediaPipe (не редактировать)
     ├── vision_bundle.js  #   JS-API (@mediapipe/tasks-vision 0.10.14)
     ├── wasm/             #   WASM-рантайм инференса
@@ -20,19 +19,12 @@
 Камера в браузере работает только в безопасном контексте (HTTPS или localhost), поэтому нужен статический сервер:
 
 ```bash
-cd mediapipe-site-repo
-python3 relay_server.py 8000 http
+cd mediapipe-hand-tracking-web
+python3 -m http.server 8000
 # открой http://localhost:8000 → «▶ Камера» → покажи руку
 ```
 
-Для телефона в той же Wi-Fi сети — HTTPS-режим (сертификат самоподписанный, браузер предупредит — прими):
-
-```bash
-python3 relay_server.py 8443 https   # нужны cert.pem/key.pem рядом
-```
-
-Или оба порта сразу: `python3 relay_server.py both`.
-Любой другой сервер тоже подойдёт (`python3 -m http.server`), главное — правильный MIME для `.wasm` и `.task`.
+Для телефона в той же Wi-Fi сети понадобится HTTPS (например `mkcert` или самоподписанный сертификат). Любой сервер подойдёт, главное — правильный MIME для `.wasm` (`application/wasm`) и `.task` (`application/octet-stream`).
 
 ## Как навайбкодить свой сайт на его основе
 
@@ -63,11 +55,7 @@ const res = landmarker.detectForVideo(video, performance.now());
 - Инициализация модели — поиск по `createFromOptions`
 - Цикл инференса — `detectForVideo`, обрабатывается только актуальный кадр (rVFC)
 - Сглаживание/предсказание — классы One Euro и predict по скорости
-- Relay между телефоном и ПК — режимы `phone` / `pc` в панели ⚙
-
-## Две камеры (телефон + ПК)
-
-Relay-сервер пересылает ландмарки между устройствами по LAN (`/relay/push` → `/relay/poll`): телефон в ⚙ → «Телефон — шлёт трекинг на ПК», ноутбук → «ПК — принимает с телефона». Руки с обоих устройств схлопываются по Left/Right — до 2 рук без дублей.
+- Отрисовка руки — `drawOverlay` / `buildDisplayHands`
 
 ## Лицензии и источники
 

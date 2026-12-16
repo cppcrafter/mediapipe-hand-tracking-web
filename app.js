@@ -18,7 +18,7 @@ const S = {
   resW: 640,
   resH: 480,
   delegate: "GPU",
-  deviceMode: "single", // "single" | "phone" (send) | "pc" (receive + local) | "send" (send via relay)
+  deviceMode: "single",
   inferFpsCap: 30, // 0 = every frame, otherwise max inferences per second
   numHands: 1,
   minDet: 0.5,
@@ -167,119 +167,25 @@ function stabilizeHandedness(slot, rawLabel, rawScore) {
 
 let currentHands = []; // [{points, label}]
 let lastResultAt = 0;
-let mergedCount = 0; // local + remote hands after dedup (for HUD)
+let mergedCount = 0; // hands after dedup (for HUD)
 
-// ---- dual-camera relay (phone -> PC over the same origin) ----
-let relayActive = false;
-let pushSeq = 0;
-let remoteState = { seq: -1, hands: [], cam: null, inferMs: 0, receivedAt: 0 };
-let remoteVel = [
-  { pts: null, vel: null, ts: 0 },
-  { pts: null, vel: null, ts: 0 },
-];
-
-function pushRelay() {
-  if ((S.deviceMode !== "phone" && S.deviceMode !== "send") || !running) return;
-  const payload = {
-    seq: ++pushSeq,
-    inferMs: lastInferMs,
-    cam: { w: video.videoWidth, h: video.videoHeight, facing: S.facing, mirror: S.mirror },
-    hands: currentHands.map((h) => ({ label: h.label, points: h.points })),
-  };
-  fetch("/relay/push?id=phone", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  }).catch(() => {});
-}
-
-function updateRemoteVel() {
-  const now = performance.now();
-  (remoteState.hands || []).forEach((h, idx) => {
-    const st = remoteVel[idx];
-    if (!st || !h.points) return;
-    if (st.pts && st.vel) {
-      const dt = Math.max(1, now - st.ts) / 1000;
-      st.vel = h.points.map((p, i) => {
-        const pv = st.vel[i] || { x: 0, y: 0 };
-        const pp = st.pts[i] || p;
-        return {
-          x: pv.x * 0.65 + ((p.x - pp.x) / dt) * 0.35,
-          y: pv.y * 0.65 + ((p.y - pp.y) / dt) * 0.35,
-        };
-      });
-    }
-    st.pts = h.points;
-    st.ts = now;
-  });
-}
-
-async function relayPollLoop() {
-  while (relayActive) {
-    try {
-      const r = await fetch(
-        `/relay/poll?id=phone&after=${remoteState.seq}&timeout=20`
-      );
-      if (r.status === 200) {
-        const data = await r.json();
-        if (data.seq > remoteState.seq) {
-          remoteState = {
-            seq: data.seq,
-            hands: data.hands || [],
-            cam: data.cam || null,
-            inferMs: data.inferMs || 0,
-            receivedAt: performance.now(),
-          };
-          updateRemoteVel();
-        }
-      }
-    } catch (_) {
-      await new Promise((res) => setTimeout(res, 800));
-    }
-  }
-}
-
-function startRelayPoll() {
-  if (relayActive) return;
-  relayActive = true;
-  relayPollLoop();
-}
-
-// Merge local + phone hands for drawing: dedup by handedness label,
-// the larger apparent palm (closer/frontal view) wins its label slot.
-function buildDisplayHands(now) {
-  const local = currentHands.map((h) => ({
-    points: h.points,
-    vel: h.vel,
-    label: h.label,
-    vw: video.videoWidth || 1280,
-    vh: video.videoHeight || 720,
-    mirror: S.mirror && S.facing === "user",
-    lastAt: lastResultAt,
-    latency: inferLatencyEma,
-  }));
-  let remote = [];
-  if (
-    S.deviceMode === "pc" &&
-    remoteState.hands.length &&
-    now - remoteState.receivedAt <= S.holdMs
-  ) {
-    remote = remoteState.hands.map((h, idx) => ({
-      points: h.points,
-      vel: remoteVel[idx]?.vel,
-      label: h.label,
-      vw: remoteState.cam?.w || 1280,
-      vh: remoteState.cam?.h || 720,
-      mirror: !!(remoteState.cam?.mirror && remoteState.cam?.facing === "user"),
-      lastAt: remoteState.receivedAt,
-      latency: remoteState.inferMs || 0,
-    }));
-  }
+// Dedup by handedness label, the larger apparent palm (closer/frontal
+// view) wins its label slot; at most 2 hands.
+function buildDisplayHands() {
   const palmSize = (pts) =>
     pts?.[5] && pts?.[17] ? Math.hypot(pts[5].x - pts[17].x, pts[5].y - pts[17].y) : 0;
-  const candidates = [...local, ...remote].sort(
-    (a, b) => palmSize(b.points) - palmSize(a.points)
-  );
+  const candidates = currentHands
+    .map((h) => ({
+      points: h.points,
+      vel: h.vel,
+      label: h.label,
+      vw: video.videoWidth || 1280,
+      vh: video.videoHeight || 720,
+      mirror: S.mirror && S.facing === "user",
+      lastAt: lastResultAt,
+      latency: inferLatencyEma,
+    }))
+    .sort((a, b) => palmSize(b.points) - palmSize(a.points));
   const seen = new Set();
   const merged = [];
   for (const c of candidates) {
@@ -290,6 +196,7 @@ function buildDisplayHands(now) {
   }
   return merged;
 }
+
 
 // ---------------------------------------------------------------- state
 let vision = null;
@@ -424,7 +331,6 @@ async function startCamera() {
   $("btnSnap").disabled = false;
   $("btnRec").disabled = false;
   setStatus("Трекинг работает");
-  if (S.deviceMode === "pc") startRelayPoll();
   try { stage.requestFullscreen?.().catch(() => {}); } catch (_) {}
   scheduleNextFrame();
 }
@@ -432,7 +338,6 @@ async function startCamera() {
 function stopCamera() {
   if (recording) stopRecording(); // saves the file even when stopping via camera
   running = false;
-  relayActive = false;
   if (stream) {
     stream.getTracks().forEach((t) => t.stop());
     stream = null;
@@ -512,7 +417,6 @@ function frameStep(now) {
         inferLatencyEma = inferLatencyEma * 0.8 + lastInferMs * 0.2;
         inferFrames++;
         handleResult(result, ts);
-        pushRelay();
       } catch (e) {
         console.error("detectForVideo failed", e);
         setStatus("Ошибка инференса: " + e.message, "err");
@@ -601,7 +505,7 @@ function drawOverlay(now, forceClear) {
   const cw = stage.clientWidth;
   const ch = stage.clientHeight;
   ctx.clearRect(0, 0, cw, ch);
-  const displayHands = buildDisplayHands(now);
+  const displayHands = buildDisplayHands();
   mergedCount = displayHands.length;
   if (forceClear || displayHands.length === 0) return;
 
@@ -839,7 +743,6 @@ $("btnSnap").addEventListener("click", () => {
 });
 $("btnApply").addEventListener("click", async () => {
   S.delegate = $("selDelegate").value;
-  S.deviceMode = $("selMode").value;
   S.numHands = parseInt($("selHands").value, 10);
   S.inferFpsCap = parseInt($("selFps").value, 10) || 0;
   S.renderMode = $("selRenderMode").value;
@@ -847,8 +750,6 @@ $("btnApply").addEventListener("click", async () => {
   const [w, h] = readResInputs();
   const res = `${w}x${h}`;
   applyMirrorClass();
-  if (S.deviceMode === "pc") startRelayPoll();
-  else relayActive = false;
   setDrawer(false);
   if (!running) {
     setStatus("Настройки сохранены — нажми «Камера»");
