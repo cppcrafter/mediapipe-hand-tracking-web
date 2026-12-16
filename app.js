@@ -18,7 +18,6 @@ const S = {
   resW: 640,
   resH: 480,
   delegate: "GPU",
-  deviceMode: "single",
   inferFpsCap: 30, // 0 = every frame, otherwise max inferences per second
   numHands: 1,
   minDet: 0.5,
@@ -33,28 +32,6 @@ const S = {
   points: true,
   labels: true,
 };
-
-function bindRange(id, valueId, fmt, apply) {
-  const el = $(id);
-  const label = $(valueId);
-  const update = () => {
-    const v = parseFloat(el.value);
-    label.textContent = fmt(v);
-    apply(v);
-  };
-  el.addEventListener("input", update);
-  update();
-}
-bindRange("rgSmooth", "vSmooth", (v) => `${Math.round(v * 100)}%`, (v) => (S.smoothing = v));
-bindRange("rgPred", "vPred", (v) => `${Math.round(v * 100)}%`, (v) => (S.prediction = v));
-
-function readResInputs() {
-  const clampEven = (v, lo, hi) =>
-    Math.min(hi, Math.max(lo, Math.round(v / 2) * 2));
-  const w = clampEven(parseInt($("numW").value, 10) || 640, 320, 1920);
-  const h = clampEven(parseInt($("numH").value, 10) || 480, 240, 1920);
-  return [w, h];
-}
 
 // ---------------------------------------------------------------- One Euro
 class OneEuroFilter {
@@ -224,8 +201,13 @@ let currentRes = null;
 
 function setStatus(text) {
   const msg = $("stageMsg");
+  msg.hidden = !text;
   msg.textContent = text;
-  msg.style.display = text ? "block" : "none";
+}
+
+function showStartPanel() {
+  $("startPanel").hidden = false;
+  $("stageMsg").hidden = true;
 }
 
 async function createLandmarker() {
@@ -284,14 +266,15 @@ function resizeCanvas() {
 new ResizeObserver(resizeCanvas).observe(stage);
 
 async function startCamera() {
-  const res = readResInputs();
   const facing = $("selFacing").value;
-  S.inferFpsCap = parseInt($("selFps").value, 10) || 0;
+  const [w, h] = $("selRes").value.split("x").map((n) => parseInt(n, 10));
   S.facing = facing;
-  S.resW = res[0];
-  S.resH = res[1];
+  S.resW = w;
+  S.resH = h;
   currentFacing = facing;
-  currentRes = `${res[0]}x${res[1]}`;
+  currentRes = `${w}x${h}`;
+  $("startPanel").hidden = true;
+  $("stageMsg").hidden = true;
   try {
     await createLandmarker();
   } catch (e) {
@@ -351,7 +334,7 @@ function stopCamera() {
   $("btnRec").disabled = true;
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   setStatus("");
-  $("stageMsg").textContent = "Нажми «Камера» и покажи руку в кадр";
+  showStartPanel();
 }
 
 function applyMirrorClass() {
@@ -686,27 +669,13 @@ $("btnFs").addEventListener("click", async () => {
     else await stage.requestFullscreen();
   } catch (_) {}
 });
-function setDrawer(open) {
-  $("drawer").classList.toggle("open", open);
-  $("drawer").setAttribute("aria-hidden", String(!open));
-  $("scrim").hidden = !open;
-}
-$("btnSettings").addEventListener("click", () => setDrawer(true));
-$("btnCloseDrawer").addEventListener("click", () => setDrawer(false));
-$("scrim").addEventListener("click", () => setDrawer(false));
-document.querySelectorAll(".res-chip").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    $("numW").value = chip.dataset.w;
-    $("numH").value = chip.dataset.h;
-  });
-});
+function setDrawer(open) {} // removed: no settings drawer
 $("btnStop").addEventListener("click", stopCamera);
 $("btnFlip").addEventListener("click", () => {
   const sel = $("selFacing");
   sel.value = sel.value === "user" ? "environment" : "user";
   if (running) startCamera();
 });
-$("btnRec").addEventListener("click", () => {
   if (recording) stopRecording();
   else startRecording();
 });
